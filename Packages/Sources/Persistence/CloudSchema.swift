@@ -42,11 +42,13 @@
       var loadError: (any Error)?
       container.loadPersistentStores { _, error in loadError = error }
       if let loadError { throw loadError }
+      // The stores come off on a failed upload too, so no mirror outlives this call.
+      defer {
+        let coordinator = container.persistentStoreCoordinator
+        for store in coordinator.persistentStores { try? coordinator.remove(store) }
+      }
 
       try container.initializeCloudKitSchema()
-      for store in container.persistentStoreCoordinator.persistentStores {
-        try container.persistentStoreCoordinator.remove(store)
-      }
     }
   }
 #endif
