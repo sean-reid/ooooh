@@ -17,6 +17,10 @@
         })
       #expect(uploaded == stored)
       #expect(uploaded.count == 5)
+      let session = try #require(uploaded["StoredSession"])
+      #expect(session.isSuperset(of: ["summary", "state", "audioPath"]))
+      let thread = try #require(uploaded["StoredThread"])
+      #expect(thread.isSuperset(of: ["resolvedAt", "resolvedIn"]))
     }
 
     /// CloudKit refuses a model with a required attribute that has no default or a relationship
