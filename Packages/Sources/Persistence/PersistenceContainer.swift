@@ -12,10 +12,12 @@ public enum StoreConfiguration: Sendable, Equatable {
 public enum PersistenceContainer {
   public static let cloudContainerIdentifier = "iCloud.com.seanreid.ooooh"
 
-  public static let schema = Schema([
+  static let models: [any PersistentModel.Type] = [
     StoredSession.self, StoredSegment.self, StoredLine.self, StoredNoteItem.self,
     StoredThread.self,
-  ])
+  ]
+
+  public static let schema = Schema(models)
 
   public static func make(_ configuration: StoreConfiguration) throws -> ModelContainer {
     let modelConfiguration =

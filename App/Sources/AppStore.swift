@@ -35,6 +35,12 @@ final class AppStore {
   nonisolated static let opened: SessionStore.Opened? = LaunchTiming.measure("store") {
     try? FileManager.default.createDirectory(
       at: .applicationSupportDirectory, withIntermediateDirectories: true)
+    #if DEBUG
+      // `-init-cloud-schema 1` runs before the store opens; two mirrors of one container collide.
+      if UserDefaults.standard.bool(forKey: "init-cloud-schema") {
+        PersistenceContainer.initializeCloudSchema()
+      }
+    #endif
     return try? SessionStore.open(launchSelection)
   }
 
