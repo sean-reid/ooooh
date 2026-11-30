@@ -9,9 +9,7 @@
       NSManagedObjectModel.makeManagedObjectModel(for: models)
     }
 
-    /// Writes every record type and field to the CloudKit development environment, including the
-    /// optional fields no record has filled yet. It needs a signed build and an iCloud account,
-    /// and the result is deployed to production by hand in the CloudKit Console.
+    /// Uploads the whole model to CloudKit development; needs a signed build and an iCloud account.
     public static func initializeCloudSchema() {
       do {
         try writeCloudSchema()
