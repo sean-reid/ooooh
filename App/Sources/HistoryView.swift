@@ -47,6 +47,9 @@ struct HistoryView: View {
     }
     .tint(Palette.accent)
     .task { await model.load() }
+    .task {
+      for await _ in CloudImports.finished() { await model.refresh() }
+    }
     .task(id: model.query) { await model.search() }
     .onChange(of: path) { _, path in
       if path.isEmpty { Task { await model.search() } }
@@ -222,22 +225,40 @@ final class HistoryModel {
   private(set) var loaded = false
   private(set) var failure: String?
   private var exhausted = false
+  /// Counts the times `rows` was replaced or lost a row, so a page fetched for the old list is dropped.
+  private var replacements = 0
 
   init(store: SessionStore) {
     self.store = store
   }
 
   func load() async {
-    rows = (try? await store.sessions(limit: Self.page, offset: 0)) ?? []
+    replace(with: (try? await store.sessions(limit: Self.page, offset: 0)) ?? [])
     exhausted = rows.count < Self.page
-    loaded = true
   }
 
   func loadMore() async {
     guard searching == nil, !exhausted else { return }
+    let before = replacements
     let more = (try? await store.sessions(limit: Self.page, offset: rows.count)) ?? []
+    guard before == replacements, searching == nil else { return }
     rows += more
     exhausted = more.count < Self.page
+  }
+
+  /// Fetches again what is on screen: the same search, or as many rows as are loaded.
+  func refresh() async {
+    let needle = searching
+    let limit = max(rows.count, Self.page)
+    let fresh =
+      if let needle {
+        try? await store.search(needle, limit: Self.page)
+      } else {
+        try? await store.sessions(limit: limit, offset: 0)
+      }
+    guard let fresh, needle == searching else { return }
+    replace(with: fresh)
+    exhausted = needle != nil || fresh.count < limit
   }
 
   func search() async {
@@ -249,24 +270,29 @@ final class HistoryModel {
     guard let found = try? await store.search(needle, limit: Self.page), !Task.isCancelled else {
       return
     }
-    rows = found
+    replace(with: found)
     exhausted = true
-    loaded = true
   }
 
   /// Rows the store refuses to delete stay, under a line that says so.
   func delete(at offsets: IndexSet) async {
     failure = nil
-    var deleted = IndexSet()
-    for index in offsets {
+    // By id, since a reload during a delete moves the offsets.
+    for id in offsets.map({ rows[$0].id }) {
       do {
-        try await store.delete(session: rows[index].id)
-        deleted.insert(index)
+        try await store.delete(session: id)
+        rows.removeAll { $0.id == id }
+        replacements += 1
       } catch {
         failure = Self.deleteFailedLine
       }
     }
-    rows.remove(atOffsets: deleted)
+  }
+
+  private func replace(with new: [SessionSummary]) {
+    rows = new
+    replacements += 1
+    loaded = true
   }
 
   private var searching: String? {
