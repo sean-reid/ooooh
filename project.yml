@@ -96,6 +96,7 @@ targets:
     entitlements:
       path: App/Resources/ooooh.entitlements
       properties:
+        aps-environment: development
         com.apple.developer.devicecheck.appattest-environment: production
         com.apple.developer.icloud-services: [CloudKit]
         com.apple.developer.icloud-container-identifiers: [iCloud.com.seanreid.ooooh]
