@@ -31,7 +31,6 @@
   },
   "overrides": {
     "minimatch": "11.0.5",
-    "undici": "7.30.1",
     "zod": "^4.6.6"
   },
   "dependencies": {
