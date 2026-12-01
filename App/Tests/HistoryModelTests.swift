@@ -169,10 +169,11 @@ import Transcription
     let result = await Self.result(lines: ["the garden needs a fence"])
     try await store.save(result: result, notes: nil, title: "From the other phone")
 
-    let paging = Task { await model.loadMore() }
+    let refreshing = Task { await model.refresh() }
     await Task.yield()
-    await model.refresh()
-    await paging.value
+    await model.loadMore()
+    await refreshing.value
+    #expect(model.rows.count == HistoryModel.page)
     await model.loadMore()
     await model.loadMore()
 
@@ -192,7 +193,6 @@ import Transcription
     await Task.yield()
     await model.refresh()
     await deleting.value
-    await model.refresh()
 
     #expect(model.rows.map(\.title) == ["From the other phone", "Session 1"])
     #expect(try await store.sessions().map(\.title) == ["From the other phone", "Session 1"])

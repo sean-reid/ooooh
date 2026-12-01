@@ -225,7 +225,7 @@ final class HistoryModel {
   private(set) var loaded = false
   private(set) var failure: String?
   private var exhausted = false
-  /// Counts the times `rows` was replaced whole, so a page fetched for the old list is dropped.
+  /// Counts the times `rows` was replaced or lost a row, so a page fetched for the old list is dropped.
   private var replacements = 0
 
   init(store: SessionStore) {
@@ -278,16 +278,15 @@ final class HistoryModel {
   func delete(at offsets: IndexSet) async {
     failure = nil
     // By id, since a reload during a delete moves the offsets.
-    var deleted: Set<UUID> = []
     for id in offsets.map({ rows[$0].id }) {
       do {
         try await store.delete(session: id)
-        deleted.insert(id)
+        rows.removeAll { $0.id == id }
+        replacements += 1
       } catch {
         failure = Self.deleteFailedLine
       }
     }
-    rows.removeAll { deleted.contains($0.id) }
   }
 
   private func replace(with new: [SessionSummary]) {
