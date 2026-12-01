@@ -83,6 +83,16 @@ targets:
         script: |
           count=$(git -C "$SRCROOT" rev-list --count HEAD 2>/dev/null) || count=$CURRENT_PROJECT_VERSION
           /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $count" "$TARGET_BUILD_DIR/$INFOPLIST_PATH"
+      - name: Development keys out of Release
+        shell: /bin/sh
+        basedOnDependencyAnalysis: false
+        inputFiles: [$(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)]
+        script: |
+          [ "$CONFIGURATION" = Release ] || exit 0
+          # A key already gone on an incremental build is not an error.
+          for key in NSAppTransportSecurity NSLocalNetworkUsageDescription; do
+            /usr/libexec/PlistBuddy -c "Delete :$key" "$TARGET_BUILD_DIR/$INFOPLIST_PATH" 2>/dev/null || true
+          done
     entitlements:
       path: App/Resources/ooooh.entitlements
       properties:
