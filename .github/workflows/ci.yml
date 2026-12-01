@@ -121,7 +121,7 @@ jobs:
           xcrun simctl bootstatus "$udid" -b
           echo "SIMULATOR_UDID=$udid" >> "$GITHUB_ENV"
       - name: release build
-        # The archive Sean uploads is this configuration; the two values below shipped wrong once each.
+        # The archive Sean uploads is this configuration; the values below shipped wrong once each.
         run: |
           xcodebuild -project ooooh.xcodeproj -scheme ooooh -configuration Release \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath DerivedData \
@@ -129,6 +129,9 @@ jobs:
           plist=DerivedData/Build/Products/Release-iphonesimulator/ooooh.app/Info.plist
           test "$(/usr/libexec/PlistBuddy -c 'Print :OoooohWorkerURL' "$plist")" = "https://api.ooooh.app"
           test "$(/usr/libexec/PlistBuddy -c 'Print :UIDeviceFamily' "$plist" | tr -d '[:space:]')" = "Array{1}"
+          for key in NSAppTransportSecurity NSLocalNetworkUsageDescription; do
+            test -z "$(/usr/libexec/PlistBuddy -c "Print :$key" "$plist" 2>/dev/null)"
+          done
       - name: ui tests
         run: |
           date "+%Y-%m-%d %H:%M:%S" > ui-started
