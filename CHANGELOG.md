@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.0](https://github.com/sean-reid/ooooh/compare/v0.6.1...v1.0.0) (2026-12-01)
+
+
+### Bug Fixes
+
+* **app:** keep the development network keys out of Release builds ([#294](https://github.com/sean-reid/ooooh/issues/294)) ([469f95a](https://github.com/sean-reid/ooooh/commit/469f95a80b4e10a8815c74933b71eeb471fd1e57))
+
 ## [0.6.1](https://github.com/sean-reid/ooooh/compare/v0.6.0...v0.6.1) (2026-10-28)
 
 
