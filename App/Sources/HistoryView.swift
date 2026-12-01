@@ -225,23 +225,24 @@ final class HistoryModel {
   private(set) var loaded = false
   private(set) var failure: String?
   private var exhausted = false
+  /// Counts the times `rows` was replaced whole, so a page fetched for the old list is dropped.
+  private var replacements = 0
 
   init(store: SessionStore) {
     self.store = store
   }
 
   func load() async {
-    rows = (try? await store.sessions(limit: Self.page, offset: 0)) ?? []
+    replace(with: (try? await store.sessions(limit: Self.page, offset: 0)) ?? [])
     exhausted = rows.count < Self.page
-    loaded = true
   }
 
   func loadMore() async {
     guard searching == nil, !exhausted else { return }
+    let before = replacements
     let more = (try? await store.sessions(limit: Self.page, offset: rows.count)) ?? []
-    // A refresh that landed meanwhile can have shifted the page onto rows already shown.
-    let shown = Set(rows.map(\.id))
-    rows += more.filter { !shown.contains($0.id) }
+    guard before == replacements, searching == nil else { return }
+    rows += more
     exhausted = more.count < Self.page
   }
 
@@ -256,9 +257,8 @@ final class HistoryModel {
         try? await store.sessions(limit: limit, offset: 0)
       }
     guard let fresh, needle == searching else { return }
-    rows = fresh
+    replace(with: fresh)
     exhausted = needle != nil || fresh.count < limit
-    loaded = true
   }
 
   func search() async {
@@ -270,24 +270,30 @@ final class HistoryModel {
     guard let found = try? await store.search(needle, limit: Self.page), !Task.isCancelled else {
       return
     }
-    rows = found
+    replace(with: found)
     exhausted = true
-    loaded = true
   }
 
   /// Rows the store refuses to delete stay, under a line that says so.
   func delete(at offsets: IndexSet) async {
     failure = nil
-    var deleted = IndexSet()
-    for index in offsets {
+    // By id, since a reload during a delete moves the offsets.
+    var deleted: Set<UUID> = []
+    for id in offsets.map({ rows[$0].id }) {
       do {
-        try await store.delete(session: rows[index].id)
-        deleted.insert(index)
+        try await store.delete(session: id)
+        deleted.insert(id)
       } catch {
         failure = Self.deleteFailedLine
       }
     }
-    rows.remove(atOffsets: deleted)
+    rows.removeAll { deleted.contains($0.id) }
+  }
+
+  private func replace(with new: [SessionSummary]) {
+    rows = new
+    replacements += 1
+    loaded = true
   }
 
   private var searching: String? {
