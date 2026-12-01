@@ -5,7 +5,7 @@ import type { StoreKitSettings } from "./storekit/verify";
 /** Every var in wrangler.jsonc and what a missing or malformed value falls back to. */
 export const defaults = {
   JEV_DAILY_TOKENS: 20_000_000,
-  ANTHROPIC_DAILY_TOKENS: 700_000,
+  ANTHROPIC_DAILY_TOKENS: 5_000_000,
   ELEVENLABS_DAILY_CHARACTERS: 20_000,
   DEVICE_MINUTE_REQUESTS: 60,
   DEVICE_DAILY_JEV_TOKENS: 1_500_000,
