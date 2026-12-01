@@ -9,9 +9,9 @@
   "workers_dev": true,
   "vars": {
     // Daily caps per provider, counted from the usage each response reports. Pick for the deployment.
-    // Anthropic tokens are weighted by model (Opus 1, Sonnet 0.5, Haiku 0.025), so 700,000 is about $5 of Opus a day.
+    // Anthropic tokens are weighted by model (Opus 1, Sonnet 0.5, Haiku 0.025), so 5,000,000 is about $35 of Opus a day.
     "JEV_DAILY_TOKENS": "20000000",
-    "ANTHROPIC_DAILY_TOKENS": "700000",
+    "ANTHROPIC_DAILY_TOKENS": "5000000",
     "ELEVENLABS_DAILY_CHARACTERS": "20000",
     "DEVICE_MINUTE_REQUESTS": "60",
     "DEVICE_DAILY_JEV_TOKENS": "1500000",
@@ -60,7 +60,7 @@
       // Wrangler does not pass vars or kv_namespaces down to an environment, so production carries its own.
       "vars": {
         "JEV_DAILY_TOKENS": "20000000",
-        "ANTHROPIC_DAILY_TOKENS": "700000",
+        "ANTHROPIC_DAILY_TOKENS": "5000000",
         "ELEVENLABS_DAILY_CHARACTERS": "20000",
         "DEVICE_MINUTE_REQUESTS": "60",
         "DEVICE_DAILY_JEV_TOKENS": "1500000",

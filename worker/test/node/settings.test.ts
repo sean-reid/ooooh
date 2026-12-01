@@ -24,7 +24,7 @@ describe("settings", () => {
 
   it("falls back to the defaults when a var is missing, empty, or malformed", () => {
     const bare = settings(env());
-    expect(bare.dailyLimit).toEqual({ jev: 20_000_000, anthropic: 700_000, elevenlabs: 20_000 });
+    expect(bare.dailyLimit).toEqual({ jev: 20_000_000, anthropic: 5_000_000, elevenlabs: 20_000 });
     expect(bare.deviceDailyLimit).toEqual({
       jev: 1_500_000,
       anthropic: 100_000,

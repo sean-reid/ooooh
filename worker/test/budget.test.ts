@@ -117,7 +117,7 @@ describe("budget", () => {
     expect(await spent("elevenlabs")).toBe(20);
   });
 
-  it("weighs tokens by model so the cap is Opus-equivalent, and 700,000 is the default", async () => {
+  it("weighs tokens by model so the cap is Opus-equivalent, and 5,000,000 is the default", async () => {
     expect(modelWeight("claude-opus-5-5")).toBe(1);
     expect(modelWeight("claude-sonnet-5-5")).toBe(0.5);
     expect(modelWeight("claude-haiku-5-5")).toBe(0.025);
@@ -132,7 +132,7 @@ describe("budget", () => {
     await chargeModel(env, "ledger", "claude-opus-5-5", usage);
     expect(await spent("anthropic")).toBe(6100);
 
-    await charge(env, "ledger", "anthropic", 700_000 - 6100 - 1);
+    await charge(env, "ledger", "anthropic", 5_000_000 - 6100 - 1);
     await expect(
       checkBudget({ ...env, ANTHROPIC_DAILY_TOKENS: "" }, "anthropic"),
     ).resolves.toBeUndefined();
@@ -141,7 +141,7 @@ describe("budget", () => {
       (e) => e,
     );
     expect(err.status).toBe(503);
-    expect(err.body).toMatchObject({ error: "budget", provider: "anthropic", limit: 700_000 });
+    expect(err.body).toMatchObject({ error: "budget", provider: "anthropic", limit: 5_000_000 });
   });
 
   it("ignores non-positive charges", async () => {
