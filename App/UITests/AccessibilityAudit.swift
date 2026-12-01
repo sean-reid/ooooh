@@ -11,12 +11,20 @@ extension UITestCase {
         let ignored = Self.ignores(issue, offScreen: app.frame)
         print(
           "audit \(name) \(ignored ? "ignored" : "finding") \(issue.auditType.rawValue): "
-            + "\(issue.detailedDescription) on \(issue.element.map(String.init(describing:)) ?? "no element") "
+            + "\(issue.detailedDescription) on \(Self.describe(issue.element)) "
             + "at \(issue.element?.frame ?? .null)"
         )
         return ignored
       }
     }
+  }
+
+  /// With the identifier, since an element without a label describes itself by type alone.
+  @MainActor
+  static func describe(_ element: XCUIElement?) -> String {
+    guard let element else { return "no element" }
+    guard element.exists else { return "\(element), gone" }
+    return "\(element) identifier \"\(element.identifier)\""
   }
 
   /// The audit's false positives: the system keyboard's prediction cells, which the audit walks
