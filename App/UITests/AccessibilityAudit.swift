@@ -11,8 +11,7 @@ extension UITestCase {
         let ignored = Self.ignores(issue, offScreen: app.frame)
         print(
           "audit \(name) \(ignored ? "ignored" : "finding") \(issue.auditType.rawValue): "
-            + "\(issue.detailedDescription) on \(Self.describe(issue.element)) "
-            + "at \(issue.element?.frame ?? .null)"
+            + "\(issue.detailedDescription) on \(Self.describe(issue.element))"
         )
         return ignored
       }
@@ -20,11 +19,12 @@ extension UITestCase {
   }
 
   /// With the identifier, since an element without a label describes itself by type alone.
+  /// The identifier and frame of an element that is gone record a failure, so both wait on `exists`.
   @MainActor
   static func describe(_ element: XCUIElement?) -> String {
     guard let element else { return "no element" }
     guard element.exists else { return "\(element), gone" }
-    return "\(element) identifier \"\(element.identifier)\""
+    return "\(element) identifier \"\(element.identifier)\" at \(element.frame)"
   }
 
   /// The audit's false positives: the system keyboard's prediction cells, which the audit walks
