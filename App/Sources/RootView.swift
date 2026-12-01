@@ -59,6 +59,9 @@ struct RootView: View {
       try? await billing.load()
       startDemoIfAsked()
     }
+    .task {
+      for await _ in CloudImports.finished() { await loadThreads() }
+    }
     .sheet(isPresented: $showsHistory) {
       if let store { HistoryView(store: store).skySheet() }
     }

@@ -47,6 +47,9 @@ struct HistoryView: View {
     }
     .tint(Palette.accent)
     .task { await model.load() }
+    .task {
+      for await _ in CloudImports.finished() { await model.refresh() }
+    }
     .task(id: model.query) { await model.search() }
     .onChange(of: path) { _, path in
       if path.isEmpty { Task { await model.search() } }
@@ -236,8 +239,26 @@ final class HistoryModel {
   func loadMore() async {
     guard searching == nil, !exhausted else { return }
     let more = (try? await store.sessions(limit: Self.page, offset: rows.count)) ?? []
-    rows += more
+    // A refresh that landed meanwhile can have shifted the page onto rows already shown.
+    let shown = Set(rows.map(\.id))
+    rows += more.filter { !shown.contains($0.id) }
     exhausted = more.count < Self.page
+  }
+
+  /// Fetches again what is on screen: the same search, or as many rows as are loaded.
+  func refresh() async {
+    let needle = searching
+    let limit = max(rows.count, Self.page)
+    let fresh =
+      if let needle {
+        try? await store.search(needle, limit: Self.page)
+      } else {
+        try? await store.sessions(limit: limit, offset: 0)
+      }
+    guard let fresh, needle == searching else { return }
+    rows = fresh
+    exhausted = needle != nil || fresh.count < limit
+    loaded = true
   }
 
   func search() async {

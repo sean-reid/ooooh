@@ -121,6 +121,69 @@ import Transcription
     #expect(model.rows.first?.id == kept)
   }
 
+  @Test func aRefreshKeepsEveryLoadedRowAndShowsWhatAnotherContainerWrote() async throws {
+    let url = FileManager.default.temporaryDirectory
+      .appendingPathComponent("history-\(UUID().uuidString).store")
+    let total = HistoryModel.page + 10
+    try await Self.seed(try Self.store(at: url, allowsSave: true), count: total)
+    let model = HistoryModel(store: try Self.store(at: url, allowsSave: true))
+    await model.load()
+    await model.loadMore()
+    #expect(model.rows.count == total)
+
+    let other = try Self.store(at: url, allowsSave: true)
+    let result = await Self.result(lines: ["the garden needs a fence"])
+    try await other.save(result: result, notes: nil, title: "From the other phone")
+    try await other.delete(session: model.rows[0].id)
+    try await other.attachNotes(SessionNotes(title: "Retitled"), to: model.rows[1].id)
+
+    await model.refresh()
+    #expect(model.rows.count == total)
+    #expect(
+      model.rows.prefix(3).map(\.title) == ["From the other phone", "Retitled", "Session 57"])
+    #expect(model.rows.last?.title == "Session 0")
+
+    await model.loadMore()
+    #expect(model.rows.count == total)
+  }
+
+  @Test func aRefreshOfAShortListLeavesRoomForMore() async throws {
+    let store = try SessionStore(configuration: .inMemory)
+    try await Self.seed(store, count: 2)
+    let model = HistoryModel(store: store)
+    await model.load()
+
+    try await Self.seed(store, count: HistoryModel.page + 5)
+    await model.refresh()
+    #expect(model.rows.count == HistoryModel.page)
+    await model.loadMore()
+    #expect(model.rows.count == HistoryModel.page + 7)
+  }
+
+  @Test func aRefreshDuringASearchKeepsTheSearch() async throws {
+    let store = try SessionStore(configuration: .inMemory)
+    try await store.save(
+      result: await Self.result(lines: ["the garden needs a fence"]), notes: nil, title: "Garden")
+    try await store.save(
+      result: await Self.result(lines: ["the kitchen tap drips"]), notes: nil, title: "Kitchen",
+      startedAt: .now + 60)
+    let model = HistoryModel(store: store)
+    model.query = "fence"
+    await model.search()
+    #expect(model.rows.map(\.title) == ["Garden"])
+
+    try await store.save(
+      result: await Self.result(lines: ["a fence for the orchard"]), notes: nil, title: "Orchard",
+      startedAt: .now + 120)
+    try await store.save(
+      result: await Self.result(lines: ["the attic is full"]), notes: nil, title: "Attic",
+      startedAt: .now + 180)
+    await model.refresh()
+    #expect(model.rows.map(\.title) == ["Orchard", "Garden"])
+    await model.loadMore()
+    #expect(model.rows.map(\.title) == ["Orchard", "Garden"])
+  }
+
   /// `count` sessions a minute apart, titled by index, oldest first.
   static func seed(_ store: SessionStore, count: Int) async throws {
     let result = await result(lines: ["the garden needs a fence"])
