@@ -1,18 +1,6 @@
 import { blobPath } from "./orb-geometry.mjs";
 import { JOURNEY, LAYERS, MOTION, PHASES, TINTS } from "./orb-tokens.mjs";
 
-// The App Store Connect record does not exist yet; the placeholder becomes a link when this holds the URL.
-const APP_STORE_URL = "";
-
-const store = document.querySelector(".store");
-if (APP_STORE_URL) {
-  const link = document.createElement("a");
-  link.className = store.className;
-  link.href = APP_STORE_URL;
-  link.textContent = "Download on the App Store";
-  store.replaceWith(link);
-}
-
 const rgba = ([r, g, b], a) => `rgba(${r}, ${g}, ${b}, ${a})`;
 const WHITE = [255, 255, 255];
 

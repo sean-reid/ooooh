@@ -67,15 +67,19 @@ test("the terms carry the free prompt cap and the age line", () => {
   assert.match(html, /13 or older/);
 });
 
-test("the landing page links the documents from the footer and carries the store constant", () => {
+test("the landing page links the documents from the footer and the App Store listing from the hero", () => {
   const html = read("index.html");
   const footer = html.slice(html.indexOf("<footer"), html.indexOf("</footer>"));
   assert.match(footer, /href="privacy.html"/);
   assert.match(footer, /href="terms.html"/);
   assert.match(footer, /href="support.html"/);
   assert.match(html, /<canvas\s+class="orb"/);
-  assert.match(html, /<span class="store">Coming to the App Store<\/span>/);
-  assert.match(read("landing.mjs"), /^const APP_STORE_URL = "[^"]*";$/m);
+  const copy = html.slice(html.indexOf('<div class="copy">'), html.indexOf('<div class="strip">'));
+  assert.match(
+    copy,
+    /<a\s+class="store"\s+href="https:\/\/apps\.apple\.com\/us\/app\/ooooh-think-out-loud\/id6826970112"\s*>Download on the App Store<\/a\s*>/,
+  );
+  assert.doesNotMatch(html, /Coming to the App Store/);
 });
 
 test("the orb has a seat in the hero, a lane beside the three points, and a strip for narrow screens", () => {
