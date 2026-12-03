@@ -30,9 +30,9 @@ public struct PrivacyView: View {
           + "that names no device, and to the device's own ledger in the list below. The counter "
           + "drops the day before when the new day's first charge lands. It also keeps an "
           + "operational record of each request, seven days in the log and ninety days as a "
-          + "count: which route, whether it succeeded, how long it took, and which provider "
-          + "the route calls. It holds none of the text and nothing that names the device. Each "
-          + "provider handles the text under its own terms.",
+          + "count: which route, whether it succeeded or how it failed, how long it took, and "
+          + "which provider the route calls. It holds none of the text and nothing that names the "
+          + "device. Each provider handles the text under its own terms.",
       ]
     ),
     (
