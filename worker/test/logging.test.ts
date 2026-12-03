@@ -91,6 +91,15 @@ describe("what the log keeps of a failure", () => {
     );
   });
 
+  it("logs a connection error with no status and none of its message", async () => {
+    vi.stubGlobal("fetch", () => Promise.reject(new TypeError(`connect failed ${marker}`)));
+    const res = await call("/v1/compact", compactBody);
+    expect(res.status).toBe(502);
+    expect(await res.json()).toEqual({ error: "anthropic", detail: "upstream error" });
+    expect(output).not.toContain(marker);
+    expect(output).toMatch(/anthropic undefined \{"length":\d+\}/);
+  }, 15_000);
+
   it("logs a refusal's category and not its explanation", async () => {
     stubUpstream({
       body: {
@@ -192,6 +201,17 @@ describe("errorSite", () => {
   it("returns the name alone when the stack does not start with the message", () => {
     const e = withStack(`two ${marker}`, "Error: one\n    at fake (file.js:1:2)");
     expect(errorSite(e)).toBe("Error");
+  });
+
+  it("logs a name only when it is a known one", () => {
+    const hostile = new DOMException("x", "Hostile-Name-From-Input");
+    const renamed = new Error("x");
+    Object.defineProperty(renamed, "name", { value: `Secret${marker}` });
+    expect(errorSite(hostile)).toMatch(/^Error( <|$)/);
+    expect(errorSite(hostile)).not.toContain("Hostile");
+    expect(errorSite(renamed)).toMatch(/^Error( <|$)/);
+    expect(errorSite(renamed)).not.toContain(marker);
+    expect(errorSite(new DOMException("x", "TimeoutError"))).toMatch(/^TimeoutError/);
   });
 
   it("does not throw on a stack that is not a string or whose getter throws", () => {
@@ -297,5 +317,65 @@ describe("a stream that fails after its headers", () => {
     });
     expect(output).not.toContain(marker);
     expect(points.filter((p) => p.blobs[1] === "stream")).toHaveLength(1);
+  });
+
+  it("logs nothing for a /v1/phrase stream the client cancels", async () => {
+    const chunks = sonnetStream(shortSentence)
+      .split("\n\n")
+      .filter(Boolean)
+      .map((chunk) => new TextEncoder().encode(chunk + "\n\n"));
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    stubUpstream({
+      body: new ReadableStream<Uint8Array>({
+        async start(controller) {
+          for (const chunk of chunks.slice(0, 4)) controller.enqueue(chunk);
+          await gate;
+          for (const chunk of chunks.slice(4)) controller.enqueue(chunk);
+          controller.close();
+        },
+      }),
+      headers: { "content-type": "text/event-stream" },
+    });
+    const device = { "x-device": "cancel", accept: "text/event-stream" };
+    const ctx = createExecutionContext();
+    await worker.fetch(jsonRequest("/v1/session/start", {}, device), recording, ctx);
+    const res = await worker.fetch(jsonRequest("/v1/phrase", phraseBody, device), recording, ctx);
+    const reader = res.body!.getReader();
+    await reader.read();
+    await reader.cancel();
+    release();
+    await waitOnExecutionContext(ctx);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(streamLines()).toHaveLength(0);
+    expect(output).not.toContain("phrase stream failed");
+    expect(points.filter((p) => p.blobs[1] === "stream")).toHaveLength(0);
+  });
+
+  it("logs nothing for a /v1/speak stream the client cancels", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    stubUpstream({
+      body: new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(new Uint8Array([1, 2, 3]));
+        },
+        async pull(controller) {
+          await gate;
+          controller.enqueue(new Uint8Array([4]));
+        },
+      }),
+      headers: { "content-type": "audio/mpeg" },
+    });
+    const res = await call("/v1/speak", speakBody, recording);
+    const reader = res.body!.getReader();
+    await reader.read();
+    const pending = reader.read().catch(() => undefined);
+    await reader.cancel();
+    release();
+    await pending;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(streamLines()).toHaveLength(0);
+    expect(points.filter((p) => p.blobs[1] === "stream")).toHaveLength(0);
   });
 });

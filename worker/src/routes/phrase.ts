@@ -102,7 +102,11 @@ const sse = (event: string, data: unknown) => `event: ${event}\ndata: ${JSON.str
 
 function phraseStream(client: Anthropic, input: Input): Response {
   const encoder = new TextEncoder();
+  let cancelled = false;
   const stream = new ReadableStream<Uint8Array>({
+    cancel() {
+      cancelled = true;
+    },
     async start(controller) {
       const send = (event: string, data: unknown) =>
         controller.enqueue(encoder.encode(sse(event, data)));
@@ -123,6 +127,7 @@ function phraseStream(client: Anthropic, input: Input): Response {
         if (message.stop_reason === "refusal") throw refused(message);
         send("done", { text: await finalText(client, input, text.trim()) });
       } catch (e) {
+        if (cancelled) return;
         streamFailed(input.env, "/v1/phrase");
         let error: unknown = e;
         if (!(e instanceof HttpError)) {
@@ -139,7 +144,7 @@ function phraseStream(client: Anthropic, input: Input): Response {
           send("error", { error: "stream failed" });
         }
       } finally {
-        controller.close();
+        if (!cancelled) controller.close();
       }
     },
   });

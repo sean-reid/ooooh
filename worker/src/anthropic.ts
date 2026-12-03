@@ -124,7 +124,7 @@ export async function structured<T>(
   const rejected = (reason: string) =>
     console.error(
       "anthropic rejected",
-      response.model,
+      safeCode(response.model) ?? "unknown",
       error,
       reason,
       `stop=${response.stop_reason} chars=${text.length} out=${response.usage.output_tokens}`,

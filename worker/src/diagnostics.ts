@@ -28,7 +28,41 @@ export const replyFacts = (text: string): ReplyFacts => {
   return { length: text.length, code };
 };
 
-const namePattern = /^[A-Za-z0-9_.$-]{1,64}$/;
+const knownNames = new Set([
+  "Error",
+  "EvalError",
+  "RangeError",
+  "ReferenceError",
+  "SyntaxError",
+  "TypeError",
+  "URIError",
+  "AggregateError",
+  "AbortError",
+  "TimeoutError",
+  "NetworkError",
+  "InvalidStateError",
+  "DataCloneError",
+  "NotFoundError",
+  "NotSupportedError",
+  "OperationError",
+  "QuotaExceededError",
+  "SecurityError",
+  "AnthropicError",
+  "APIError",
+  "APIConnectionError",
+  "APIConnectionTimeoutError",
+  "APIUserAbortError",
+  "BadRequestError",
+  "AuthenticationError",
+  "PermissionDeniedError",
+  "ConflictError",
+  "UnprocessableEntityError",
+  "RateLimitError",
+  "InternalServerError",
+  "HttpError",
+  "ValidationError",
+  "AssertionError",
+]);
 const framePattern = /^\s+at .+:\d+:\d+\)?$/;
 
 /**
@@ -38,7 +72,7 @@ const framePattern = /^\s+at .+:\d+:\d+\)?$/;
 export const errorSite = (e: unknown): string => {
   try {
     if (!(e instanceof Error)) return "non-error";
-    const name = matching(namePattern, e.name) ?? "Error";
+    const name = knownNames.has(e.name) ? e.name : "Error";
     const { stack } = e;
     const head = e.message ? `${e.name}: ${e.message}` : e.name;
     if (typeof stack !== "string" || !stack.startsWith(head)) return name;

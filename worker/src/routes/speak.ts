@@ -68,6 +68,7 @@ const upstreamError = async (res: Response): Promise<never> => {
 /** Passes the audio through and errors the client stream when no chunk arrives within `stallMs`. */
 const watched = (audio: ReadableStream<Uint8Array>, stallMs: number, env: Env) => {
   const reader = audio.getReader();
+  let cancelled = false;
   return new ReadableStream<Uint8Array>({
     async pull(controller) {
       let timer: ReturnType<typeof setTimeout> | undefined;
@@ -82,6 +83,7 @@ const watched = (audio: ReadableStream<Uint8Array>, stallMs: number, env: Env) =
         if (done) controller.close();
         else controller.enqueue(value);
       } catch (e) {
+        if (cancelled) return;
         streamFailed(env, "/v1/speak");
         await reader.cancel(e).catch(() => undefined);
         controller.error(e);
@@ -89,7 +91,10 @@ const watched = (audio: ReadableStream<Uint8Array>, stallMs: number, env: Env) =
         clearTimeout(timer);
       }
     },
-    cancel: (reason) => reader.cancel(reason),
+    cancel(reason) {
+      cancelled = true;
+      return reader.cancel(reason);
+    },
   });
 };
 

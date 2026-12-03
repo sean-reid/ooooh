@@ -81,6 +81,13 @@ describe("request line", () => {
     });
   });
 
+  it("logs a 405 on a guarded route with its provider", async () => {
+    const res = await send(new Request(`${origin}/v1/decide`));
+    expect(res.status).toBe(405);
+    expect(res.headers.get("allow")).toBe("POST");
+    expect(only()).toMatchObject({ route: "/v1/decide", status: 405, provider: "jev" });
+  });
+
   it("logs a 422 with the provider of the route", async () => {
     await open("t422");
     lines.length = 0;
