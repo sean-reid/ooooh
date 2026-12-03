@@ -7,6 +7,15 @@ import { settings } from "./settings";
 
 export type Provider = "jev" | "anthropic" | "elevenlabs";
 
+/** The provider each guarded route calls; the router guards with it and telemetry reports it. */
+export const routeProvider = {
+  "/v1/decide": "jev",
+  "/v1/compact": "anthropic",
+  "/v1/phrase": "anthropic",
+  "/v1/notes": "anthropic",
+  "/v1/speak": "elevenlabs",
+} as const satisfies Record<string, Provider>;
+
 const day = (now: Date) => now.toISOString().slice(0, 10);
 
 const secondsToMidnight = (now: Date) => {

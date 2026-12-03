@@ -1,10 +1,10 @@
 import { createExecutionContext, env, waitOnExecutionContext } from "cloudflare:test";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { charge } from "../src/budget";
+import { charge, routeProvider } from "../src/budget";
 import worker from "../src/index";
 import { assertionHeaders, makeRoot, type TestRoot } from "./appattest";
 import { jsonRequest, openSession, origin } from "./request";
-import { decideBody, jevReply, phraseBody, speakBody, stubUpstream } from "./upstream";
+import { decideBody, jevReply, stubUpstream } from "./upstream";
 import { attestEnv, seedDevice, wipeStorage } from "./workers";
 
 type Line = Record<string, unknown>;
@@ -70,7 +70,9 @@ describe("request line", () => {
   });
 
   it("logs a 405 against the route", async () => {
-    expect((await send(new Request(`${origin}/v1/config`, { method: "POST" }))).status).toBe(405);
+    const res = await send(new Request(`${origin}/v1/config`, { method: "POST" }));
+    expect(res.status).toBe(405);
+    expect(res.headers.get("allow")).toBe("GET");
     expect(only()).toMatchObject({
       route: "/v1/config",
       method: "POST",
@@ -119,17 +121,24 @@ describe("request line", () => {
     expect(only()).toMatchObject({ status: 503, outcome: "budget", provider: "jev" });
   });
 
-  it("logs the provider for each guarded route", async () => {
+  it("logs the provider each guarded route's own guard names", async () => {
     await open("tprov");
+    await charge(env, "ledger", "jev", 20_000_000);
     await charge(env, "ledger", "anthropic", 5_000_000);
     await charge(env, "ledger", "elevenlabs", 20_000);
-    for (const [path, body, provider] of [
-      ["/v1/phrase", phraseBody, "anthropic"],
-      ["/v1/speak", speakBody, "elevenlabs"],
-    ] as const) {
+    expect(Object.keys(routeProvider).sort()).toEqual([
+      "/v1/compact",
+      "/v1/decide",
+      "/v1/notes",
+      "/v1/phrase",
+      "/v1/speak",
+    ]);
+    for (const [path, provider] of Object.entries(routeProvider)) {
       lines.length = 0;
-      await send(jsonRequest(path, body, { "x-device": "tprov" }));
-      expect(only()).toMatchObject({ route: path, outcome: "budget", provider });
+      const res = await send(jsonRequest(path, {}, { "x-device": "tprov" }));
+      expect(res.status, path).toBe(503);
+      expect(((await res.json()) as { provider: string }).provider).toBe(provider);
+      expect(only(), path).toMatchObject({ route: path, outcome: "budget", provider });
     }
   });
 
@@ -236,8 +245,13 @@ describe("request data point", () => {
     expect(only()).toMatchObject({ outcome: "ok" });
   });
 
-  it("answers the same when the dataset throws or is missing", async () => {
-    const plain = await (await send(new Request(`${origin}/v1/config`))).text();
+  it("answers the same when the dataset throws, is missing, or the line cannot be built", async () => {
+    const plain = await send(new Request(`${origin}/v1/config`));
+    const expected = {
+      status: plain.status,
+      headers: [...plain.headers],
+      body: await plain.text(),
+    };
     const throwing = {
       ...env,
       REQUESTS: {
@@ -247,10 +261,20 @@ describe("request data point", () => {
       },
     } as Env;
     const missing = { ...env, REQUESTS: undefined } as unknown as Env;
-    for (const testEnv of [throwing, missing]) {
+    const unbuildable = { ...env };
+    Object.defineProperty(unbuildable, "CF_VERSION_METADATA", {
+      get: () => {
+        throw new Error("no metadata");
+      },
+    });
+    for (const testEnv of [throwing, missing, unbuildable]) {
+      lines.length = 0;
       const res = await send(new Request(`${origin}/v1/config`), testEnv);
-      expect(res.status).toBe(200);
-      expect(await res.text()).toBe(plain);
+      expect({
+        status: res.status,
+        headers: [...res.headers],
+        body: await res.text(),
+      }).toEqual(expected);
     }
   });
 });

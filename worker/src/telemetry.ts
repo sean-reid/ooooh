@@ -1,13 +1,5 @@
 import { HttpError } from "./http";
-import type { Provider } from "./budget";
-
-const providers: Record<string, Provider> = {
-  "/v1/decide": "jev",
-  "/v1/compact": "anthropic",
-  "/v1/phrase": "anthropic",
-  "/v1/notes": "anthropic",
-  "/v1/speak": "elevenlabs",
-};
+import { routeProvider } from "./budget";
 
 const methods = new Set(["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]);
 
@@ -43,7 +35,7 @@ export function record(env: Env, request: RequestRecord): void {
     const method = methods.has(request.method) ? request.method : "other";
     const status = request.response.status;
     const outcome = outcomeOf(request);
-    const provider = request.route ? providers[request.route] : undefined;
+    const provider = routeProvider[request.route as keyof typeof routeProvider];
     const upstreamStatus = upstreamStatusOf(request.failure);
     const durationMs = Date.now() - request.started;
     const version = env.CF_VERSION_METADATA?.id;

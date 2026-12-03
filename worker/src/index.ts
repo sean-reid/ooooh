@@ -1,6 +1,6 @@
 import "./env";
 import { attested } from "./attest/device";
-import { guarded } from "./budget";
+import { guarded, routeProvider } from "./budget";
 import { governorConfig } from "./config";
 import { withContext } from "./defer";
 import { HttpError, json, methodNotAllowed, notFound } from "./http";
@@ -27,11 +27,13 @@ const routes: Record<string, Partial<Record<string, Handler>>> = {
   "/v1/session/start": { POST: attested(startSession) },
   "/v1/session/end": { POST: attested(endSession) },
   "/v1/entitlement": { POST: attested(submitEntitlement) },
-  "/v1/decide": { POST: attested(guarded("jev", decide)) },
-  "/v1/compact": { POST: attested(guarded("anthropic", compact, "whole-session")) },
-  "/v1/phrase": { POST: attested(guarded("anthropic", phrase)) },
-  "/v1/notes": { POST: attested(guarded("anthropic", notesRoute, "whole-session")) },
-  "/v1/speak": { POST: attested(guarded("elevenlabs", speak)) },
+  "/v1/decide": { POST: attested(guarded(routeProvider["/v1/decide"], decide)) },
+  "/v1/compact": {
+    POST: attested(guarded(routeProvider["/v1/compact"], compact, "whole-session")),
+  },
+  "/v1/phrase": { POST: attested(guarded(routeProvider["/v1/phrase"], phrase)) },
+  "/v1/notes": { POST: attested(guarded(routeProvider["/v1/notes"], notesRoute, "whole-session")) },
+  "/v1/speak": { POST: attested(guarded(routeProvider["/v1/speak"], speak)) },
 };
 
 export default {
