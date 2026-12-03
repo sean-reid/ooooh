@@ -2,7 +2,7 @@ name: contract
 
 on:
   schedule:
-    - cron: "17 6 * * *"
+    - cron: "17 * * * *"
   pull_request:
     paths:
       - worker/src/jev/**
@@ -38,3 +38,19 @@ jobs:
             [ -n "${!name}" ] || { echo "::error::$name must be set in Actions secrets"; exit 1; }
           done
           npx vitest run --project node test/node/contract.test.ts
+      - name: push on a scheduled failure
+        if: failure() && github.event_name == 'schedule'
+        env:
+          PUSHOVER_APP_TOKEN: ${{ secrets.PUSHOVER_APP_TOKEN }}
+          PUSHOVER_USER_KEY: ${{ secrets.PUSHOVER_USER_KEY }}
+        run: |
+          for name in PUSHOVER_APP_TOKEN PUSHOVER_USER_KEY; do
+            [ -n "${!name}" ] || { echo "::warning::$name is not set in Actions secrets, so no push was sent"; exit 0; }
+          done
+          curl -fsS https://api.pushover.net/1/messages.json \
+            --form-string "token=$PUSHOVER_APP_TOKEN" \
+            --form-string "user=$PUSHOVER_USER_KEY" \
+            --form-string "title=ooooh contract run failed" \
+            --form-string "message=A provider response no longer matches what the Worker expects." \
+            --form-string "url=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
+            --form-string "priority=1"
