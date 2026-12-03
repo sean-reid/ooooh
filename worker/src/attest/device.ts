@@ -60,7 +60,7 @@ export const attested =
     const { counter: legacy, ...record } = stored;
     if (!(await counterFor(env, keyId).advance(counter, legacy))) throw unauthorized("replay");
     if (legacy !== undefined) {
-      void deferred(`migrate ${deviceKey(keyId)}`, () =>
+      void deferred("migrate device record", () =>
         env.BUDGET.put(deviceKey(keyId), JSON.stringify(record)),
       );
     }

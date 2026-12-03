@@ -1,3 +1,4 @@
+import { safeCode, safeRequestId, type ReplyFacts } from "./diagnostics";
 import { ValidationError, type Validator } from "./validate";
 
 export const MAX_BODY_BYTES = 256 * 1024;
@@ -93,15 +94,24 @@ export const unavailable = (provider: string, retryAfter: number) =>
 
 /**
  * A provider's failed reply as the client sees it: 429 is 503 with the header's wait, anything
- * else 502 with the status. The reply goes to the log and nothing of it to the body.
+ * else 502 with the status. The log gets the status, the reply's size, and a plain code if it has
+ * one; nothing of the reply's text goes to the log or the body.
  */
 export const upstreamFailure = (
   provider: string,
   status: number | undefined,
   retryAfter: string | null,
-  detail: string,
+  reply: ReplyFacts,
 ) => {
   if (status === 429) return unavailable(provider, retryAfterFrom(retryAfter));
-  console.error(provider, status, detail.slice(0, 500));
+  console.error(
+    provider,
+    status,
+    JSON.stringify({
+      length: reply.length,
+      code: safeCode(reply.code),
+      requestId: safeRequestId(reply.requestId),
+    }),
+  );
   return new HttpError(502, { error: provider, status, detail: "upstream error" });
 };

@@ -1,4 +1,5 @@
 import { charge } from "../budget";
+import { replyFacts } from "../diagnostics";
 import {
   maxRetryWaitMs,
   readBody,
@@ -9,6 +10,7 @@ import {
   upstreamFailure,
 } from "../http";
 import { settings } from "../settings";
+import { streamFailed } from "../telemetry";
 import { obj, str, ValidationError, type Validator } from "../validate";
 
 export const speech = {
@@ -55,12 +57,18 @@ const synthesize = async (apiKey: string, voice: string, text: string, fetchMs: 
 };
 
 const upstreamError = async (res: Response): Promise<never> => {
-  throw upstreamFailure("elevenlabs", res.status, res.headers.get("retry-after"), await res.text());
+  throw upstreamFailure(
+    "elevenlabs",
+    res.status,
+    res.headers.get("retry-after"),
+    replyFacts(await res.text()),
+  );
 };
 
 /** Passes the audio through and errors the client stream when no chunk arrives within `stallMs`. */
-const watched = (audio: ReadableStream<Uint8Array>, stallMs: number) => {
+const watched = (audio: ReadableStream<Uint8Array>, stallMs: number, env: Env) => {
   const reader = audio.getReader();
+  let cancelled = false;
   return new ReadableStream<Uint8Array>({
     async pull(controller) {
       let timer: ReturnType<typeof setTimeout> | undefined;
@@ -75,13 +83,18 @@ const watched = (audio: ReadableStream<Uint8Array>, stallMs: number) => {
         if (done) controller.close();
         else controller.enqueue(value);
       } catch (e) {
+        if (cancelled) return;
+        streamFailed(env, "/v1/speak");
         await reader.cancel(e).catch(() => undefined);
         controller.error(e);
       } finally {
         clearTimeout(timer);
       }
     },
-    cancel: (reason) => reader.cancel(reason),
+    cancel(reason) {
+      cancelled = true;
+      return reader.cancel(reason);
+    },
   });
 };
 
@@ -112,7 +125,7 @@ export const speakWith =
     };
     const requestId = res.headers.get("request-id");
     if (requestId) headers["request-id"] = requestId;
-    return new Response(res.body && watched(res.body, stallMs), { headers });
+    return new Response(res.body && watched(res.body, stallMs, env), { headers });
   };
 
 export const speak = speakWith(deadlines);

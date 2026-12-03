@@ -1,3 +1,4 @@
+import { replyFacts } from "../diagnostics";
 import {
   HttpError,
   maxRetryWaitMs,
@@ -105,6 +106,6 @@ export async function askJev(apiKey: string, state: unknown): Promise<JevRespons
       }
       throw unavailable("jev", retryAfterFrom(header, Math.ceil(defaultWaitMs / 1000)));
     }
-    throw upstreamFailure("jev", res.status, null, await res.text());
+    throw upstreamFailure("jev", res.status, null, replyFacts(await res.text()));
   }
 }

@@ -25,11 +25,14 @@ public struct PrivacyView: View {
           + "decides whether the app should speak. Anthropic runs Claude, which keeps the summary, "
           + "phrases each question, and writes the notes at the end. ElevenLabs turns each "
           + "question into speech.",
-        "My server stores none of it. It passes the request through and forgets it. The one "
-          + "thing it writes is what the call cost, added to a counter per provider per UTC day "
+        "My server stores none of it. It passes the request through and forgets it. What it "
+          + "writes is what the call cost, added to a counter per provider per UTC day "
           + "that names no device, and to the device's own ledger in the list below. The counter "
-          + "drops the day before when the new day's first charge lands. Each provider handles "
-          + "the text under its own terms.",
+          + "drops the day before when the new day's first charge lands. It also keeps an "
+          + "operational record of each request, seven days in the log and ninety days as a "
+          + "count: which route, whether it succeeded or how it failed, how long it took, and "
+          + "which provider the route calls. It holds none of the text and nothing that names the "
+          + "device. Each provider handles the text under its own terms.",
       ]
     ),
     (

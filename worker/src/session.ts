@@ -85,9 +85,7 @@ export async function checkSession(
     throw noSession(used >= settings(env).freeSessionsPerMonth ? "free-used" : "not-started");
   }
   if (session.free && session.pending) {
-    await deferred(`confirm ${sessionKey(device)}`, () =>
-      confirmSession(device, session, env, now),
-    );
+    await deferred("confirm session", () => confirmSession(device, session, env, now));
   }
   if (
     session.free &&

@@ -1,5 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { chargeModel } from "./budget";
+import { safeCode } from "./diagnostics";
 import { HttpError, missingSecret, unavailable, upstreamFailure } from "./http";
 import { ValidationError } from "./validate";
 
@@ -35,14 +36,19 @@ const isAbort = (e: unknown) =>
 export const upstreamError = (e: unknown): never => {
   if (isAbort(e)) throw unavailable("anthropic", 1);
   if (e instanceof Anthropic.APIError) {
-    throw upstreamFailure("anthropic", e.status, e.headers?.get("retry-after") ?? null, e.message);
+    throw upstreamFailure("anthropic", e.status, e.headers?.get("retry-after") ?? null, {
+      length: e.message.length,
+      code: e.type,
+      requestId: e.requestID,
+    });
   }
   throw e;
 };
 
-/** The refusal's category and explanation go to the log; the phone only learns that no line came. */
+/** The refusal's category goes to the log, its explanation does not; the phone only learns that no line came. */
 export const refused = (message: { stop_details: unknown }) => {
-  console.error("anthropic refused", JSON.stringify(message.stop_details));
+  const details = message.stop_details as { category?: unknown } | null;
+  console.error("anthropic refused", safeCode(details?.category) ?? "uncategorised");
   return new HttpError(502, { error: "anthropic refused" });
 };
 
@@ -118,7 +124,7 @@ export async function structured<T>(
   const rejected = (reason: string) =>
     console.error(
       "anthropic rejected",
-      response.model,
+      safeCode(response.model) ?? "unknown",
       error,
       reason,
       `stop=${response.stop_reason} chars=${text.length} out=${response.usage.output_tokens}`,
@@ -143,7 +149,7 @@ export async function structured<T>(
     return { value: read(parsed), usage };
   } catch (e) {
     if (e instanceof ValidationError) {
-      rejected(`${e.field} expected ${e.expected}`);
+      rejected(`expected ${e.expected}`);
       throw new HttpError(502, { error, field: e.field, expected: e.expected });
     }
     throw e;
