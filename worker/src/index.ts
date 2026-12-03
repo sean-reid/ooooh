@@ -12,6 +12,7 @@ import { phrase } from "./routes/phrase";
 import { attest, challenge } from "./routes/attest";
 import { endSession, startSession } from "./routes/session";
 import { speak } from "./routes/speak";
+import { record } from "./telemetry";
 
 export { DeviceCounter } from "./attest/counter";
 export { ProviderBudget } from "./spend";
@@ -35,17 +36,26 @@ const routes: Record<string, Partial<Record<string, Handler>>> = {
 
 export default {
   async fetch(request: Request, env: Env, ctx?: ExecutionContext): Promise<Response> {
-    const url = new URL(request.url);
+    const started = Date.now();
+    const { pathname } = new URL(request.url);
+    const route = routes[pathname] ? pathname : undefined;
+    let response: Response;
+    let failure: unknown;
     try {
-      const route = routes[url.pathname];
       if (!route) throw notFound();
-      const handler = route[request.method];
-      if (!handler) throw methodNotAllowed(Object.keys(route).join(", "));
-      return await withContext(ctx, () => handler(request, env));
+      const handler = routes[route][request.method];
+      if (!handler) throw methodNotAllowed(Object.keys(routes[route]).join(", "));
+      response = await withContext(ctx, () => handler(request, env));
     } catch (e) {
-      if (e instanceof HttpError) return e.response();
-      console.error(e);
-      return json({ error: "internal" }, 500);
+      failure = e;
+      if (e instanceof HttpError) {
+        response = e.response();
+      } else {
+        console.error(e);
+        response = json({ error: "internal" }, 500);
+      }
     }
+    record(env, { route, method: request.method, response, failure, started });
+    return response;
   },
 } satisfies ExportedHandler<Env>;

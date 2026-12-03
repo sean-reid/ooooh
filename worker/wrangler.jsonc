@@ -4,7 +4,8 @@
   "main": "src/index.ts",
   "compatibility_date": "2026-09-01",
   "compatibility_flags": ["nodejs_compat"],
-  "observability": { "enabled": true },
+  // Invocation logs record the method and URL of every request; the structured line in telemetry.ts replaces them.
+  "observability": { "enabled": true, "logs": { "invocation_logs": false } },
   // The top level is local dev: `wrangler dev` and the tests. Deploys go through `env.production`.
   "workers_dev": true,
   "vars": {
@@ -47,6 +48,8 @@
   ],
   // /health reports the running version id so a deploy can wait for its own upload to answer.
   "version_metadata": { "binding": "CF_VERSION_METADATA" },
+  // One data point per request: route, method, outcome, provider, version, status, duration.
+  "analytics_engine_datasets": [{ "binding": "REQUESTS", "dataset": "ooooh_requests" }],
   // Secrets, set with `wrangler secret put <NAME> --env production` and read locally from .dev.vars:
   //   TYPESAFE_API_KEY    Jev, POST /v1/decide
   //   ANTHROPIC_API_KEY   Haiku, Sonnet, and Opus, POST /v1/compact, /v1/phrase, and /v1/notes
@@ -85,6 +88,7 @@
         ],
       },
       "version_metadata": { "binding": "CF_VERSION_METADATA" },
+      "analytics_engine_datasets": [{ "binding": "REQUESTS", "dataset": "ooooh_requests" }],
     },
   },
 }
