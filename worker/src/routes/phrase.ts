@@ -13,6 +13,7 @@ import {
 import { chargeModel } from "../budget";
 import { errorSite } from "../diagnostics";
 import { HttpError, json, readBody } from "../http";
+import { streamFailed } from "../telemetry";
 import {
   phraseEffort,
   phraseSystem,
@@ -122,6 +123,7 @@ function phraseStream(client: Anthropic, input: Input): Response {
         if (message.stop_reason === "refusal") throw refused(message);
         send("done", { text: await finalText(client, input, text.trim()) });
       } catch (e) {
+        streamFailed(input.env, "/v1/phrase");
         let error: unknown = e;
         if (!(e instanceof HttpError)) {
           try {

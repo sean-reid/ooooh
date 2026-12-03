@@ -1,4 +1,4 @@
-import { safeCode, type ReplyFacts } from "./diagnostics";
+import { safeCode, safeRequestId, type ReplyFacts } from "./diagnostics";
 import { ValidationError, type Validator } from "./validate";
 
 export const MAX_BODY_BYTES = 256 * 1024;
@@ -110,7 +110,7 @@ export const upstreamFailure = (
     JSON.stringify({
       length: reply.length,
       code: safeCode(reply.code),
-      requestId: safeCode(reply.requestId),
+      requestId: safeRequestId(reply.requestId),
     }),
   );
   return new HttpError(502, { error: provider, status, detail: "upstream error" });

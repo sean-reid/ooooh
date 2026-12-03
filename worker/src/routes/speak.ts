@@ -10,6 +10,7 @@ import {
   upstreamFailure,
 } from "../http";
 import { settings } from "../settings";
+import { streamFailed } from "../telemetry";
 import { obj, str, ValidationError, type Validator } from "../validate";
 
 export const speech = {
@@ -65,7 +66,7 @@ const upstreamError = async (res: Response): Promise<never> => {
 };
 
 /** Passes the audio through and errors the client stream when no chunk arrives within `stallMs`. */
-const watched = (audio: ReadableStream<Uint8Array>, stallMs: number) => {
+const watched = (audio: ReadableStream<Uint8Array>, stallMs: number, env: Env) => {
   const reader = audio.getReader();
   return new ReadableStream<Uint8Array>({
     async pull(controller) {
@@ -81,6 +82,7 @@ const watched = (audio: ReadableStream<Uint8Array>, stallMs: number) => {
         if (done) controller.close();
         else controller.enqueue(value);
       } catch (e) {
+        streamFailed(env, "/v1/speak");
         await reader.cancel(e).catch(() => undefined);
         controller.error(e);
       } finally {
@@ -118,7 +120,7 @@ export const speakWith =
     };
     const requestId = res.headers.get("request-id");
     if (requestId) headers["request-id"] = requestId;
-    return new Response(res.body && watched(res.body, stallMs), { headers });
+    return new Response(res.body && watched(res.body, stallMs, env), { headers });
   };
 
 export const speak = speakWith(deadlines);

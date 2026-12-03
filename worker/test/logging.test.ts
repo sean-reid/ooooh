@@ -1,9 +1,21 @@
 import { createExecutionContext, env, waitOnExecutionContext } from "cloudflare:test";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { errorSite } from "../src/diagnostics";
 import worker from "../src/index";
-import { jsonRequest } from "./request";
-import { compactBody, decideBody, haikuReply, jevReply, speakBody, stubUpstream } from "./upstream";
-import { wipeStorage } from "./workers";
+import { assertionHeaders, makeRoot, type TestRoot } from "./appattest";
+import { jsonRequest, openSession } from "./request";
+import {
+  compactBody,
+  decideBody,
+  haikuReply,
+  jevReply,
+  phraseBody,
+  shortSentence,
+  sonnetStream,
+  speakBody,
+  stubUpstream,
+} from "./upstream";
+import { attestEnv, seedDevice, wipeStorage } from "./workers";
 
 const marker = "MARKER-7f3a-private-words";
 let output: string;
@@ -22,9 +34,14 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const call = async (path: string, body: unknown, testEnv: Env = env) => {
+const call = async (
+  path: string,
+  body: unknown,
+  testEnv: Env = env,
+  headers: Record<string, string> = {},
+) => {
   const ctx = createExecutionContext();
-  const device = { "x-device": "logging" };
+  const device = { "x-device": "logging", ...headers };
   await worker.fetch(jsonRequest("/v1/session/start", {}, device), testEnv, ctx);
   const res = await worker.fetch(jsonRequest(path, body, device), testEnv, ctx);
   await waitOnExecutionContext(ctx);
@@ -63,13 +80,15 @@ describe("what the log keeps of a failure", () => {
     stubUpstream({
       status: 400,
       body: { type: "error", error: { type: "invalid_request_error", message: marker } },
-      headers: { "request-id": "req_01abc" },
+      headers: { "request-id": "req_011CSHoEeqs5C35K2UUqR7Fy" },
     });
     const res = await call("/v1/compact", compactBody);
     expect(res.status).toBe(502);
     expect(output).not.toContain(marker);
     expect(output).toContain('anthropic 400 {"length":');
-    expect(output).toContain('"code":"invalid_request_error","requestId":"req_01abc"');
+    expect(output).toContain(
+      '"code":"invalid_request_error","requestId":"req_011CSHoEeqs5C35K2UUqR7Fy"',
+    );
   });
 
   it("logs a refusal's category and not its explanation", async () => {
@@ -118,5 +137,165 @@ describe("what the log keeps of a failure", () => {
     expect(res.status).toBe(200);
     expect(output).not.toContain(marker);
     expect(output).toMatch(/charge jev \d{4}-\d\d-\d\d Error < /);
+  });
+});
+
+const failingPut = {
+  get: (key: string, type: "json") => env.BUDGET.get(key, type),
+  put: () => Promise.reject(new Error(marker)),
+} as unknown as KVNamespace;
+
+describe("what the log keeps of a device", () => {
+  let authority: TestRoot;
+  beforeAll(async () => {
+    authority = await makeRoot();
+  });
+
+  it("keeps the key id out of a failed migration and a failed confirmation", async () => {
+    const device = await seedDevice();
+    const record = JSON.parse((await env.BUDGET.get(`device:${device.keyId}`))!) as object;
+    await env.BUDGET.put(`device:${device.keyId}`, JSON.stringify({ ...record, counter: 0 }));
+    await openSession(env, device.keyId);
+    const body = JSON.stringify(decideBody);
+    const headers = await assertionHeaders(device, { path: "/v1/decide", body, counter: 1 });
+    stubUpstream({ body: jevReply });
+    const ctx = createExecutionContext();
+    const res = await worker.fetch(
+      jsonRequest("/v1/decide", body, headers),
+      { ...attestEnv(authority), BUDGET: failingPut },
+      ctx,
+    );
+    await waitOnExecutionContext(ctx);
+    expect(res.status).toBe(200);
+    expect(output).toContain("migrate device record Error < ");
+    expect(output).toContain("confirm session Error < ");
+    expect(output).not.toContain(device.keyId);
+    expect(output).not.toContain(marker);
+  });
+});
+
+describe("errorSite", () => {
+  const withStack = (message: string, stack: unknown) => {
+    const e = new Error(message);
+    Object.defineProperty(e, "stack", { value: stack });
+    return e;
+  };
+
+  it("leaves a message with embedded frame-like lines out", () => {
+    const message = `first ${marker}\n    at ${marker} words\n    at fake (file.js:1:2)`;
+    const site = errorSite(new Error(message));
+    expect(site).not.toContain(marker);
+    expect(site).not.toContain("fake");
+    expect(site).toMatch(/^Error < .*:\d+:\d+/);
+  });
+
+  it("returns the name alone when the stack does not start with the message", () => {
+    const e = withStack(`two ${marker}`, "Error: one\n    at fake (file.js:1:2)");
+    expect(errorSite(e)).toBe("Error");
+  });
+
+  it("does not throw on a stack that is not a string or whose getter throws", () => {
+    const broken = new Error(marker);
+    Object.defineProperty(broken, "stack", {
+      get: () => {
+        throw new Error(marker);
+      },
+    });
+    expect(errorSite(withStack("x", 42))).toBe("Error");
+    expect(errorSite(broken)).toBe("error");
+    expect(errorSite({ stack: "x" })).toBe("non-error");
+  });
+
+  it("still answers the 500 when the uncaught error's stack is hostile", async () => {
+    const throwing = (error: Error) =>
+      ({
+        ...env,
+        PROVIDER_BUDGET: {
+          getByName: () => {
+            throw error;
+          },
+        },
+      }) as unknown as Env;
+    const getter = new Error(marker);
+    Object.defineProperty(getter, "stack", {
+      get: () => {
+        throw new Error(marker);
+      },
+    });
+    const answer = async (error: Error) => {
+      const res = await call("/v1/decide", decideBody, throwing(error));
+      return { status: res.status, headers: [...res.headers], body: await res.text() };
+    };
+    const plain = await answer(new Error("plain"));
+    expect(plain).toMatchObject({ status: 500, body: '{"error":"internal"}' });
+    expect(await answer(withStack(marker, 42))).toEqual(plain);
+    expect(await answer(getter)).toEqual(plain);
+    expect(output).not.toContain(marker);
+  });
+});
+
+describe("a stream that fails after its headers", () => {
+  const points: { blobs: string[]; doubles: number[]; indexes: string[] }[] = [];
+  const recording = {
+    ...env,
+    REQUESTS: { writeDataPoint: (p: (typeof points)[number]) => void points.push(p) },
+  } as Env;
+  const streamLines = () => output.split("\n").filter((line) => line.includes('"event":"stream"'));
+  const failing = (first: Uint8Array) =>
+    new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(first);
+      },
+      pull(controller) {
+        controller.error(new Error(marker));
+      },
+    });
+
+  beforeEach(() => void (points.length = 0));
+
+  it("logs one stream line and one point for /v1/phrase", async () => {
+    const opening = sonnetStream(shortSentence).split("\n\n").slice(0, 4).join("\n\n") + "\n\n";
+    stubUpstream({
+      body: failing(new TextEncoder().encode(opening)),
+      headers: { "content-type": "text/event-stream" },
+    });
+    const res = await call("/v1/phrase", phraseBody, recording, { accept: "text/event-stream" });
+    expect(res.status).toBe(200);
+    await res.text();
+    const lines = streamLines();
+    expect(lines).toHaveLength(1);
+    expect(JSON.parse(lines[0])).toEqual({
+      event: "stream",
+      route: "/v1/phrase",
+      outcome: "failed",
+      provider: "anthropic",
+      version: expect.any(String),
+    });
+    expect(output).not.toContain(marker);
+    const point = points.find((p) => p.blobs[1] === "stream");
+    expect(point).toEqual({
+      indexes: ["/v1/phrase"],
+      blobs: ["/v1/phrase", "stream", "failed", "anthropic", expect.any(String)],
+      doubles: [0, 0, 0],
+    });
+  });
+
+  it("logs one stream line and one point for /v1/speak", async () => {
+    stubUpstream({
+      body: failing(new Uint8Array([1, 2, 3])),
+      headers: { "content-type": "audio/mpeg" },
+    });
+    const res = await call("/v1/speak", speakBody, recording);
+    expect(res.status).toBe(200);
+    await res.arrayBuffer().catch(() => undefined);
+    const lines = streamLines();
+    expect(lines).toHaveLength(1);
+    expect(JSON.parse(lines[0])).toMatchObject({
+      route: "/v1/speak",
+      outcome: "failed",
+      provider: "elevenlabs",
+    });
+    expect(output).not.toContain(marker);
+    expect(points.filter((p) => p.blobs[1] === "stream")).toHaveLength(1);
   });
 });

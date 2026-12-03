@@ -25,6 +25,15 @@ const upstreamStatusOf = (failure: unknown) => {
   return detail === "upstream error" && typeof status === "number" ? status : undefined;
 };
 
+type Point = { indexes: string[]; blobs: string[]; doubles: number[] };
+
+const emit = (env: Env, line: object, failed: boolean, point: Point) => {
+  const text = JSON.stringify(line);
+  if (failed) console.error(text);
+  else console.log(text);
+  env.REQUESTS?.writeDataPoint(point);
+};
+
 /**
  * One JSON line and one Analytics Engine point for a finished request. Only constants and
  * numbers go in: the route key, a known method, the status, the outcome code, the provider.
@@ -41,24 +50,40 @@ export function record(env: Env, request: RequestRecord): void {
     const durationMs = Date.now() - request.started;
     const version = env.CF_VERSION_METADATA?.id;
 
-    const line = JSON.stringify({
-      event: "request",
-      route,
-      method,
-      status,
-      outcome,
-      provider,
-      upstreamStatus,
-      durationMs,
-      version,
-    });
-    if (status >= 500) console.error(line);
-    else console.log(line);
+    emit(
+      env,
+      {
+        event: "request",
+        route,
+        method,
+        status,
+        outcome,
+        provider,
+        upstreamStatus,
+        durationMs,
+        version,
+      },
+      status >= 500,
+      {
+        indexes: [route],
+        blobs: [route, method, outcome, provider ?? "", version ?? ""],
+        doubles: [status, durationMs, upstreamStatus ?? 0],
+      },
+    );
+  } catch (e) {
+    console.error("telemetry", errorSite(e));
+  }
+}
 
-    env.REQUESTS?.writeDataPoint({
+/** A streaming route that failed after its headers went out as a 200. The point has status 0 and method "stream". */
+export function streamFailed(env: Env, route: keyof typeof routeProvider): void {
+  try {
+    const provider = routeProvider[route];
+    const version = env.CF_VERSION_METADATA?.id;
+    emit(env, { event: "stream", route, outcome: "failed", provider, version }, true, {
       indexes: [route],
-      blobs: [route, method, outcome, provider ?? "", version ?? ""],
-      doubles: [status, durationMs, upstreamStatus ?? 0],
+      blobs: [route, "stream", "failed", provider, version ?? ""],
+      doubles: [0, 0, 0],
     });
   } catch (e) {
     console.error("telemetry", errorSite(e));

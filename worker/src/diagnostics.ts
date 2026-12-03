@@ -3,8 +3,15 @@ export type ReplyFacts = { length: number; code?: string | null; requestId?: str
 
 const codePattern = /^[a-z0-9_.-]{1,64}$/;
 
-export const safeCode = (value: unknown): string | undefined =>
-  typeof value === "string" && codePattern.test(value) ? value : undefined;
+const requestIdPattern = /^req_[A-Za-z0-9]{1,64}$/;
+
+const matching = (pattern: RegExp, value: unknown) =>
+  typeof value === "string" && pattern.test(value) ? value : undefined;
+
+export const safeCode = (value: unknown): string | undefined => matching(codePattern, value);
+
+export const safeRequestId = (value: unknown): string | undefined =>
+  matching(requestIdPattern, value);
 
 /** The reply's size, and its `code` or `error.code` when the reply is JSON and the value is a plain code. */
 export const replyFacts = (text: string): ReplyFacts => {
@@ -21,13 +28,28 @@ export const replyFacts = (text: string): ReplyFacts => {
   return { length: text.length, code };
 };
 
-/** The error's name and its top stack frames; the message can quote input, so it stays out. */
+const namePattern = /^[A-Za-z0-9_.$-]{1,64}$/;
+const framePattern = /^\s+at .+:\d+:\d+\)?$/;
+
+/**
+ * The error's name and its top stack frames. The message can quote input, so it is cut from the
+ * stack first, and a stack that does not start with it yields the name alone. Never throws.
+ */
 export const errorSite = (e: unknown): string => {
-  if (!(e instanceof Error)) return "non-error";
-  const frames = (e.stack ?? "")
-    .split("\n")
-    .filter((line) => /^\s+at /.test(line))
-    .slice(0, 3)
-    .map((line) => line.trim().slice(3));
-  return [e.name, ...frames].join(" < ");
+  try {
+    if (!(e instanceof Error)) return "non-error";
+    const name = matching(namePattern, e.name) ?? "Error";
+    const { stack } = e;
+    const head = e.message ? `${e.name}: ${e.message}` : e.name;
+    if (typeof stack !== "string" || !stack.startsWith(head)) return name;
+    const frames = stack
+      .slice(head.length)
+      .split("\n")
+      .filter((line) => framePattern.test(line))
+      .slice(0, 3)
+      .map((line) => line.trim().slice(3));
+    return [name, ...frames].join(" < ");
+  } catch {
+    return "error";
+  }
 };
