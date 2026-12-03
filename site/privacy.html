@@ -132,10 +132,14 @@
         </ul>
         <p>
           My server stores none of this. It passes the request through and
-          forgets it. The one thing it writes is what the call cost, added to a
+          forgets it. What it writes is what the call cost, added to a
           counter per provider per UTC day that carries no device, and to the
           device's own ledger in the list above. The counter drops the day
-          before when the new day's first charge lands. Each provider handles
+          before when the new day's first charge lands. It also keeps an
+          operational record of each request, seven days in the log and ninety
+          days as a count: which route, whether it succeeded, how long it took,
+          and which provider answered. It holds none of the text and nothing
+          that names the device. Each provider handles
           the text under its own terms. I
           don't know how long each one keeps it, and I'd rather tell you that
           than guess.
