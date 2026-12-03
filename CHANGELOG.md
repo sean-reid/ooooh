@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.1.0](https://github.com/sean-reid/ooooh/compare/v1.0.0...v1.1.0) (2026-12-03)
+
+
+### Features
+
+* **worker:** log one structured line and one metric per request ([#306](https://github.com/sean-reid/ooooh/issues/306)) ([aa264b1](https://github.com/sean-reid/ooooh/commit/aa264b147f000321ff8fba9fb1158cc67d967ec1))
+
+
+### Bug Fixes
+
+* **app:** show another device's changes without reopening the screen ([#299](https://github.com/sean-reid/ooooh/issues/299)) ([351c5d8](https://github.com/sean-reid/ooooh/commit/351c5d8b963bdc6403113bfa8b00df35153b80ed))
+* **site:** link the landing page to the App Store listing ([#303](https://github.com/sean-reid/ooooh/issues/303)) ([52d856c](https://github.com/sean-reid/ooooh/commit/52d856cc1a0cc67087737ef13acd8190ffe92c72))
+
 ## [1.0.0](https://github.com/sean-reid/ooooh/compare/v0.6.1...v1.0.0) (2026-12-01)
 
 
