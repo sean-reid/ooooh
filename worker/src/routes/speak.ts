@@ -1,4 +1,5 @@
 import { charge } from "../budget";
+import { replyFacts } from "../diagnostics";
 import {
   maxRetryWaitMs,
   readBody,
@@ -55,7 +56,12 @@ const synthesize = async (apiKey: string, voice: string, text: string, fetchMs: 
 };
 
 const upstreamError = async (res: Response): Promise<never> => {
-  throw upstreamFailure("elevenlabs", res.status, res.headers.get("retry-after"), await res.text());
+  throw upstreamFailure(
+    "elevenlabs",
+    res.status,
+    res.headers.get("retry-after"),
+    replyFacts(await res.text()),
+  );
 };
 
 /** Passes the audio through and errors the client stream when no chunk arrives within `stallMs`. */

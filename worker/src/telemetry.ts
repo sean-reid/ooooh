@@ -1,3 +1,4 @@
+import { errorSite } from "./diagnostics";
 import { HttpError } from "./http";
 import { routeProvider } from "./budget";
 
@@ -60,6 +61,6 @@ export function record(env: Env, request: RequestRecord): void {
       doubles: [status, durationMs, upstreamStatus ?? 0],
     });
   } catch (e) {
-    console.error("telemetry", e instanceof Error ? e.message : "failed");
+    console.error("telemetry", errorSite(e));
   }
 }

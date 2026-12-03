@@ -11,6 +11,7 @@ import {
   type Credential,
 } from "../anthropic";
 import { chargeModel } from "../budget";
+import { errorSite } from "../diagnostics";
 import { HttpError, json, readBody } from "../http";
 import {
   phraseEffort,
@@ -132,7 +133,7 @@ function phraseStream(client: Anthropic, input: Input): Response {
         if (error instanceof HttpError) {
           send("error", error.body);
         } else {
-          console.error("phrase stream failed", error);
+          console.error("phrase stream failed", errorSite(error));
           send("error", { error: "stream failed" });
         }
       } finally {

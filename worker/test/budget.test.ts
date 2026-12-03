@@ -356,7 +356,7 @@ describe("guarded routes", () => {
     const res = await worker.fetch(request("/v1/decide", decideBody), testEnv, ctx);
     expect(res.status).toBe(200);
     await waitOnExecutionContext(ctx);
-    expect(logged).toHaveBeenCalledWith(`charge jev ${today}`, expect.any(Error));
+    expect(logged).toHaveBeenCalledWith(`charge jev ${today}`, expect.stringContaining("Error"));
     logged.mockRestore();
   });
 

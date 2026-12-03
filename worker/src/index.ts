@@ -3,6 +3,7 @@ import { attested } from "./attest/device";
 import { guarded, routeProvider } from "./budget";
 import { governorConfig } from "./config";
 import { withContext } from "./defer";
+import { errorSite } from "./diagnostics";
 import { HttpError, json, methodNotAllowed, notFound } from "./http";
 import { compact } from "./routes/compact";
 import { decide } from "./routes/decide";
@@ -53,7 +54,7 @@ export default {
       if (e instanceof HttpError) {
         response = e.response();
       } else {
-        console.error(e);
+        console.error("uncaught", errorSite(e));
         response = json({ error: "internal" }, 500);
       }
     }
